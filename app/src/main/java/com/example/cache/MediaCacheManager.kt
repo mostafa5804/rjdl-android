@@ -16,17 +16,17 @@ import java.io.File
 object MediaCacheManager {
 
     private var simpleCache: SimpleCache? = null
-    private const val MAX_CACHE_SIZE = 250L * 1024L * 1024L // 250 MB audio cache
+    const val MAX_CACHE_BYTES = 500L * 1024L * 1024L // Unified 500 MB audio LRU cache
 
     @Synchronized
     fun getCache(context: Context): SimpleCache {
         if (simpleCache == null) {
-            val cacheDir = File(context.cacheDir, "media_cache")
+            val cacheDir = File(context.applicationContext.cacheDir, "media_cache")
             if (!cacheDir.exists()) {
                 cacheDir.mkdirs()
             }
-            val evictor = LeastRecentlyUsedCacheEvictor(MAX_CACHE_SIZE)
-            val databaseProvider = StandaloneDatabaseProvider(context)
+            val evictor = LeastRecentlyUsedCacheEvictor(MAX_CACHE_BYTES)
+            val databaseProvider = StandaloneDatabaseProvider(context.applicationContext)
             simpleCache = SimpleCache(cacheDir, evictor, databaseProvider)
         }
         return simpleCache!!
@@ -35,13 +35,39 @@ object MediaCacheManager {
     fun createCacheDataSourceFactory(context: Context): DataSource.Factory {
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-            .setUserAgent("RadioJavanAuto/1.0")
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(25_000)
+            .setUserAgent("RJDL-Android/1.4")
 
-        val upstreamFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
+        val upstreamFactory = DefaultDataSource.Factory(context.applicationContext, httpDataSourceFactory)
 
         return CacheDataSource.Factory()
             .setCache(getCache(context))
             .setUpstreamDataSourceFactory(upstreamFactory)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
+
+    fun getCacheUsageBytes(context: Context): Long {
+        return try {
+            simpleCache?.cacheSpace ?: File(context.applicationContext.cacheDir, "media_cache")
+                .walkTopDown()
+                .filter { it.isFile }
+                .sumOf { it.length() }
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    @Synchronized
+    fun clearCache(context: Context): Boolean {
+        return try {
+            val cache = getCache(context)
+            cache.keys.toList().forEach { key ->
+                cache.removeResource(key)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 }

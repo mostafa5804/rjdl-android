@@ -3,316 +3,434 @@ package com.example.data
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import com.example.data.model.ArtistProfile
+import com.example.data.model.AudioQuality
+import com.example.data.model.PodcastShow
+import com.example.data.model.SearchResponse
+import com.example.data.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URI
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 object MusicRepository {
 
     private const val CF_WORKER_URL = "https://player.foadtoonak.workers.dev"
-    private const val DEFAULT_COVER = "https://image.qwenlm.ai/public_source/e65c539b-21b0-4d51-a3dc-04fdb44f3766/1b687daa5-7a77-44b3-9c54-a87811103bb5.png"
 
-    private val client = OkHttpClient.Builder()
+    val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
     fun proxyUrl(url: String?): String {
         if (url.isNullOrBlank()) return ""
-        if (url.startsWith("data:") || url.startsWith("blob:")) return url
+        if (url.startsWith("data:") || url.startsWith("blob:") || url.startsWith("content:") || url.startsWith("file:")) {
+            return url
+        }
+        if (url.startsWith(CF_WORKER_URL)) return url
         val encoded = URLEncoder.encode(url, "UTF-8")
         return "$CF_WORKER_URL/?kind=file&url=$encoded"
     }
 
-    suspend fun getFeaturedSongs(): List<MediaItem> = withContext(Dispatchers.IO) {
-        val targetUrl = "https://rj-deskcloud.com/api2/mp3s?url=mp3s&type=featured&page=1"
+    fun getPodcastShows(): List<PodcastShow> = listOf(
+        PodcastShow("SHOW_Abo Atash", "Abo Atash", "آب و آتش (Abo Atash)", "دی‌جی تبا • DJ Taba"),
+        PodcastShow("SHOW_Mystery Box", "Mystery Box", "جعبه اسرار (Mystery Box)", "دی‌جی پی‌اس • DJ PS"),
+        PodcastShow("SHOW_Tehrangeles", "Tehrangeles", "تهرانجلس (Tehrangeles)", "رادیو جوان • Radio Javan"),
+        PodcastShow("SHOW_Mixx", "Mixx", "میکس (Mixx)", "دی‌جی معین • DJ Moein"),
+        PodcastShow("SHOW_RJ Countdown", "RJ Countdown", "شمارش معکوس (RJ Countdown)", "رادیو جوان • Radio Javan"),
+        PodcastShow("SHOW_Shabe Jomeh", "Shabe Jomeh", "شب جمعه (Shabe Jomeh)", "رادیو جوان • Radio Javan"),
+        PodcastShow("SHOW_Club Mix", "Club Mix", "کلاب میکس (Club Mix)", "دی‌جی ممسی • DJ Mamsi"),
+        PodcastShow("SHOW_Trance Form", "Trance Form", "ترنس‌فرم (Trance Form)", "رادیو جوان • Radio Javan"),
+        PodcastShow("SHOW_Bass", "Bass", "بیس (Bass)", "دی‌جی مانی • DJ Mani"),
+        PodcastShow("SHOW_Euphoria", "Euphoria", "یوفوریا (Euphoria)", "دی‌جی کوروش • DJ Kourosh")
+    )
+
+    suspend fun getFeaturedSongs(page: Int = 1): List<Track> = withContext(Dispatchers.IO) {
+        val targetUrl = "https://rj-deskcloud.com/api2/mp3s?url=mp3s&type=featured&page=$page&_t=${System.currentTimeMillis()}"
         val fetchUrl = "$CF_WORKER_URL/?kind=file&url=${URLEncoder.encode(targetUrl, "UTF-8")}"
-        fetchMediaItemsFromEndpoint(fetchUrl, isPodcast = false)
+        fetchTracksFromEndpoint(fetchUrl, isPodcast = false)
     }
 
-    suspend fun getNewPodcasts(): List<MediaItem> = withContext(Dispatchers.IO) {
-        val targetUrl = "https://rj-deskcloud.com/api2/podcasts?url=podcasts&type=featured&page=1"
+    suspend fun getNewPodcasts(page: Int = 1): List<Track> = withContext(Dispatchers.IO) {
+        val targetUrl = "https://rj-deskcloud.com/api2/podcasts?url=podcasts&type=featured&page=$page&_t=${System.currentTimeMillis()}"
         val fetchUrl = "$CF_WORKER_URL/?kind=file&url=${URLEncoder.encode(targetUrl, "UTF-8")}"
-        fetchMediaItemsFromEndpoint(fetchUrl, isPodcast = true)
+        fetchTracksFromEndpoint(fetchUrl, isPodcast = true)
     }
 
-    suspend fun getPodcastShows(): List<MediaItem> = withContext(Dispatchers.IO) {
-        val shows = listOf(
-            Triple("Abo Atash", "آب و آتش (Abo Atash)", "دی‌جی تبا - DJ Taba"),
-            Triple("Mystery Box", "جعبه اسرار (Mystery Box)", "دی‌جی پی‌اس - DJ PS"),
-            Triple("Tehrangeles", "تهرانجلس (Tehrangeles)", "رادیو جوان - Radio Javan"),
-            Triple("Mixx", "میکس (Mixx)", "دی‌جی معین - DJ Moein"),
-            Triple("RJ Countdown", "شمارش معکوس (RJ Countdown)", "رادیو جوان - Radio Javan"),
-            Triple("Shabe Jomeh", "شب جمعه (Shabe Jomeh)", "رادیو جوان - Radio Javan"),
-            Triple("Club Mix", "کلاب میکس (Club Mix)", "دی‌جی ممسی - DJ Mamsi"),
-            Triple("Trance Form", "ترنس‌فرم (Trance Form)", "رادیو جوان - Radio Javan"),
-            Triple("Bass", "بیس (Bass)", "دی‌جی مانی - DJ Mani"),
-            Triple("Euphoria", "یوفوریا (Euphoria)", "دی‌جی کوروش - DJ Kourosh")
-        )
-
-        shows.map { (queryName, title, artist) ->
-            val metadata = MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setArtworkUri(Uri.parse(DEFAULT_COVER))
-                .setIsBrowsable(true)
-                .setIsPlayable(false)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)
-                .build()
-
-            MediaItem.Builder()
-                .setMediaId("SHOW_$queryName")
-                .setMediaMetadata(metadata)
-                .build()
-        }
-    }
-
-    suspend fun getPodcastShowEpisodes(showId: String): List<MediaItem> = withContext(Dispatchers.IO) {
+    suspend fun getPodcastShowEpisodes(showId: String): List<Track> = withContext(Dispatchers.IO) {
         val showName = showId.removePrefix("SHOW_")
         val cleanName = showName.replace("-", " ")
         val slug = cleanName.lowercase().replace(" ", "-")
 
-        // 1. Try direct show endpoint
         val directShowUrl = "https://rj-deskcloud.com/api2/podcast_show?id=${URLEncoder.encode(slug, "UTF-8")}"
-        val directItems = fetchMediaItemsFromEndpoint("$CF_WORKER_URL/?kind=file&url=${URLEncoder.encode(directShowUrl, "UTF-8")}", isPodcast = true)
-        if (directItems.isNotEmpty()) {
-            return@withContext directItems
-        }
+        val directItems = fetchTracksFromEndpoint(
+            "$CF_WORKER_URL/?kind=file&url=${URLEncoder.encode(directShowUrl, "UTF-8")}",
+            isPodcast = true
+        )
+        if (directItems.isNotEmpty()) return@withContext directItems
 
-        // 2. Try show query endpoint
         val showQueryUrl = "https://rj-deskcloud.com/api2/podcasts?show=${URLEncoder.encode(cleanName, "UTF-8")}"
-        val showQueryItems = fetchMediaItemsFromEndpoint("$CF_WORKER_URL/?kind=file&url=${URLEncoder.encode(showQueryUrl, "UTF-8")}", isPodcast = true)
-        if (showQueryItems.isNotEmpty()) {
-            return@withContext showQueryItems
-        }
+        val showQueryItems = fetchTracksFromEndpoint(
+            "$CF_WORKER_URL/?kind=file&url=${URLEncoder.encode(showQueryUrl, "UTF-8")}",
+            isPodcast = true
+        )
+        if (showQueryItems.isNotEmpty()) return@withContext showQueryItems
 
-        // 3. Try standard podcast search by show name
-        val searchResults = search(cleanName).filter { item ->
-            item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE ||
-            item.mediaMetadata.title?.toString()?.contains(cleanName, ignoreCase = true) == true ||
-            item.mediaMetadata.artist?.toString()?.contains(cleanName, ignoreCase = true) == true
+        val searched = searchOrResolve(cleanName).tracks.filter { track ->
+            track.isPodcast ||
+                track.title.contains(cleanName, ignoreCase = true) ||
+                track.artist.contains(cleanName, ignoreCase = true)
         }
+        if (searched.isNotEmpty()) return@withContext searched
 
-        if (searchResults.isNotEmpty()) {
-            return@withContext searchResults
-        }
-
-        // 4. Fallback to querying general podcasts
-        getNewPodcasts().filter { item ->
-            item.mediaMetadata.title?.toString()?.contains(cleanName, ignoreCase = true) == true ||
-            item.mediaMetadata.artist?.toString()?.contains(cleanName, ignoreCase = true) == true
+        getNewPodcasts(1).filter { track ->
+            track.title.contains(cleanName, ignoreCase = true) ||
+                track.artist.contains(cleanName, ignoreCase = true)
         }
     }
 
-    suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {
-        if (query.isBlank()) return@withContext emptyList()
-        val fetchUrl = "$CF_WORKER_URL/?kind=search&query=${URLEncoder.encode(query.trim(), "UTF-8")}"
-        val request = Request.Builder().url(fetchUrl).get().build()
-        try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext emptyList()
-                val bodyStr = response.body?.string() ?: return@withContext emptyList()
-                val json = JSONObject(bodyStr)
-                val items = mutableListOf<MediaItem>()
+    suspend fun searchOrResolve(rawQuery: String): SearchResponse = withContext(Dispatchers.IO) {
+        val trimmed = rawQuery.trim()
+        if (trimmed.isBlank()) return@withContext SearchResponse(query = "")
 
-                if (json.has("artists")) {
-                    val artists = json.getJSONArray("artists")
-                    if (artists.length() > 0) {
-                        val artistObj = artists.getJSONObject(0)
-                        val artistQuery = artistObj.optString("query").ifEmpty { artistObj.optString("name") }
-                        if (artistQuery.isNotEmpty()) {
-                            try {
-                                val artistUrl = "$CF_WORKER_URL/?kind=artist&query=${URLEncoder.encode(artistQuery, "UTF-8")}"
-                                val artistItems = fetchMediaItemsFromEndpoint(artistUrl, isPodcast = false)
-                                items.addAll(artistItems)
-                            } catch (ignored: Exception) {}
-                        }
-                    }
-                }
-                if (json.has("mp3s")) {
-                    val mp3s = json.getJSONArray("mp3s")
-                    for (i in 0 until mp3s.length()) {
-                        val obj = mp3s.getJSONObject(i)
-                        parseJsonToMediaItem(obj, isPodcast = false)?.let { items.add(it) }
-                    }
-                }
-                if (json.has("songs")) {
-                    val songs = json.getJSONArray("songs")
-                    for (i in 0 until songs.length()) {
-                        val obj = songs.getJSONObject(i)
-                        parseJsonToMediaItem(obj, isPodcast = false)?.let { items.add(it) }
-                    }
-                }
-                if (json.has("podcasts")) {
-                    val podcasts = json.getJSONArray("podcasts")
-                    for (i in 0 until podcasts.length()) {
-                        val obj = podcasts.getJSONObject(i)
-                        parseJsonToMediaItem(obj, isPodcast = true)?.let { items.add(it) }
-                    }
-                }
-                val seen = mutableSetOf<String>()
-                items.filter { seen.add(it.mediaId) }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
+        var resolvedQuery = trimmed
+        if (isShortRJLink(resolvedQuery)) {
+            resolveShortLink(resolvedQuery)?.let { resolvedQuery = it }
         }
+
+        val linkInfo = detectRJLink(resolvedQuery)
+        if (linkInfo != null) {
+            return@withContext when (linkInfo.first) {
+                "playlist" -> {
+                    val json = fetchJsonObject("$CF_WORKER_URL/?kind=playlist&id=${URLEncoder.encode(linkInfo.second, "UTF-8")}")
+                    val tracks = extractTracksFromJsonObject(json, isPodcast = false)
+                    SearchResponse(query = trimmed, tracks = tracks)
+                }
+                "podcast_show" -> {
+                    val json = fetchJsonObject("$CF_WORKER_URL/?kind=podcast&id=${URLEncoder.encode(linkInfo.second, "UTF-8")}")
+                    val tracks = extractTracksFromJsonObject(json, isPodcast = true)
+                    SearchResponse(query = trimmed, tracks = tracks)
+                }
+                "artist" -> fetchArtistDiscography(linkInfo.second)
+                else -> {
+                    val isPod = linkInfo.first == "podcast"
+                    val json = fetchJsonObject("$CF_WORKER_URL/?kind=${linkInfo.first}&id=${URLEncoder.encode(linkInfo.second, "UTF-8")}")
+                    val tracks = if (json != null && (json.optString("type") == "show" || json.has("podcasts"))) {
+                        extractTracksFromJsonObject(json, isPodcast = true)
+                    } else {
+                        listOfNotNull(json?.let { parseTrack(it, isPodcast = isPod) })
+                    }
+                    SearchResponse(query = trimmed, tracks = tracks)
+                }
+            }
+        }
+
+        val fetchUrl = "$CF_WORKER_URL/?kind=search&query=${URLEncoder.encode(trimmed, "UTF-8")}"
+        val json = fetchJsonObject(fetchUrl) ?: return@withContext SearchResponse(query = trimmed)
+
+        var featuredArtist: ArtistProfile? = null
+        val artists = json.optJSONArray("artists")
+        if (artists != null && artists.length() > 0) {
+            val a = artists.optJSONObject(0)
+            if (a != null) {
+                val name = a.optString("name").ifBlank { a.optString("title") }
+                val q = a.optString("query").ifBlank { name }
+                val photo = a.optString("photo").ifBlank { a.optString("photo_player") }
+                if (name.isNotBlank()) {
+                    featuredArtist = ArtistProfile(name = name, query = q, photoUrl = photo)
+                }
+            }
+        } else {
+            val shows = json.optJSONArray("shows")
+            if (shows != null && shows.length() > 0) {
+                val s = shows.optJSONObject(0)
+                if (s != null) {
+                    val name = s.optString("title").ifBlank { s.optString("name") }
+                    if (name.isNotBlank()) {
+                        featuredArtist = ArtistProfile(name = name, query = name, photoUrl = s.optString("photo"))
+                    }
+                }
+            }
+        }
+
+        val collected = mutableListOf<Track>()
+        json.optJSONArray("mp3s")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { parseTrack(it, isPodcast = false)?.let(collected::add) }
+            }
+        }
+        json.optJSONArray("songs")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { parseTrack(it, isPodcast = false)?.let(collected::add) }
+            }
+        }
+        json.optJSONArray("podcasts")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { parseTrack(it, isPodcast = true)?.let(collected::add) }
+            }
+        }
+
+        val seen = HashSet<String>()
+        val deduped = collected.filter { seen.add(it.id) }
+        SearchResponse(query = trimmed, featuredArtist = featuredArtist, tracks = deduped)
     }
 
-    suspend fun resolveDirectMediaItem(item: MediaItem): MediaItem = withContext(Dispatchers.IO) {
-        val currentUri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
-        val uriStr = currentUri?.toString() ?: ""
-
-        // If it's already a direct mp3 stream, return as is
-        if (uriStr.contains(".mp3") || uriStr.contains("media.rj")) {
-            return@withContext item
-        }
-
-        // If it's a search query item, perform search and resolve
-        val searchQuery = item.requestMetadata.searchQuery
-        if (!searchQuery.isNullOrBlank()) {
-            val searchResults = search(searchQuery)
-            if (searchResults.isNotEmpty()) {
-                return@withContext searchResults.first()
+    suspend fun fetchArtistDiscography(artistQuery: String): SearchResponse = withContext(Dispatchers.IO) {
+        val clean = artistQuery.trim()
+        val url = "$CF_WORKER_URL/?kind=artist&query=${URLEncoder.encode(clean, "UTF-8")}"
+        val json = fetchJsonObject(url) ?: return@withContext SearchResponse(query = clean)
+        val name = json.optString("name").ifBlank { json.optString("query").ifBlank { clean.replace("-", " ") } }
+        val photo = json.optString("photo").ifBlank { json.optString("photo_player") }
+        val tracks = mutableListOf<Track>()
+        json.optJSONArray("mp3s")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { parseTrack(it, isPodcast = false)?.let(tracks::add) }
             }
         }
+        json.optJSONArray("podcasts")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { parseTrack(it, isPodcast = true)?.let(tracks::add) }
+            }
+        }
+        if (tracks.isEmpty()) {
+            tracks.addAll(extractTracksFromJsonObject(json, isPodcast = false))
+        }
+        val seen = HashSet<String>()
+        SearchResponse(
+            query = name,
+            featuredArtist = ArtistProfile(name = name, query = clean, photoUrl = photo),
+            tracks = tracks.filter { seen.add(it.id) }
+        )
+    }
 
-        val isPodcast = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE ||
-                item.mediaMetadata.artist?.contains("Podcast", ignoreCase = true) == true
-
+    suspend fun fetchTrackDetails(id: String, isPodcast: Boolean): Track? = withContext(Dispatchers.IO) {
         val kind = if (isPodcast) "podcast" else "song"
-        val resolved = getMediaItemById(kind, item.mediaId) ?: item
-        resolved
+        val url = "$CF_WORKER_URL/?kind=$kind&id=${URLEncoder.encode(id.trim(), "UTF-8")}"
+        val json = fetchJsonObject(url) ?: return@withContext null
+        parseTrack(json, isPodcast = isPodcast)
     }
 
-    suspend fun getMediaItemById(kind: String, id: String): MediaItem? = withContext(Dispatchers.IO) {
-        val cleanId = id.trim()
-        val fetchUrl = "$CF_WORKER_URL/?kind=$kind&id=${URLEncoder.encode(cleanId, "UTF-8")}"
-        val request = Request.Builder().url(fetchUrl).get().build()
-        try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val bodyStr = response.body?.string() ?: return@withContext null
-                val json = JSONObject(bodyStr)
-                parseJsonToMediaItem(json, isPodcast = (kind == "podcast"))
+    suspend fun fetchLyrics(track: Track): String = withContext(Dispatchers.IO) {
+        if (track.lyric.isNotBlank()) return@withContext track.lyric
+        val detail = fetchTrackDetails(track.id, track.isPodcast)
+        detail?.lyric.orEmpty()
+    }
+
+    // ---- Android Auto / MediaLibraryService Helpers ----
+
+    suspend fun getFeaturedSongMediaItems(quality: AudioQuality = AudioQuality.Q128): List<MediaItem> =
+        getFeaturedSongs(1).map { it.toMediaItem(quality, localAvailable = false) }
+
+    suspend fun getNewPodcastMediaItems(quality: AudioQuality = AudioQuality.Q128): List<MediaItem> =
+        getNewPodcasts(1).map { it.toMediaItem(quality, localAvailable = false) }
+
+    fun getPodcastShowMediaItems(): List<MediaItem> = getPodcastShows().map { show ->
+        val metadata = MediaMetadata.Builder()
+            .setTitle(show.persianTitle)
+            .setArtist(show.host)
+            .setIsBrowsable(true)
+            .setIsPlayable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)
+            .build()
+        MediaItem.Builder()
+            .setMediaId(show.id)
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    suspend fun getPodcastShowEpisodeMediaItems(showId: String, quality: AudioQuality = AudioQuality.Q128): List<MediaItem> =
+        getPodcastShowEpisodes(showId).map { it.toMediaItem(quality, localAvailable = false) }
+
+    suspend fun searchMediaItems(query: String, quality: AudioQuality = AudioQuality.Q128): List<MediaItem> {
+        val response = searchOrResolve(query)
+        val result = response.tracks.toMutableList()
+        if (result.isEmpty() && response.featuredArtist != null) {
+            result.addAll(fetchArtistDiscography(response.featuredArtist.query).tracks)
+        }
+        return result.map { it.toMediaItem(quality, localAvailable = false) }
+    }
+
+    suspend fun getMediaItemById(kind: String, id: String, quality: AudioQuality = AudioQuality.Q128): MediaItem? =
+        fetchTrackDetails(id, isPodcast = (kind == "podcast"))?.toMediaItem(quality, localAvailable = false)
+
+    suspend fun resolveDirectMediaItem(item: MediaItem, quality: AudioQuality = AudioQuality.Q128): MediaItem =
+        withContext(Dispatchers.IO) {
+            val currentUri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+            val uriStr = currentUri?.toString().orEmpty()
+            if (uriStr.startsWith("content:") || uriStr.startsWith("file:") || uriStr.contains(".mp3") || uriStr.contains("media.rj")) {
+                return@withContext item
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+            val searchQuery = item.requestMetadata.searchQuery
+            if (!searchQuery.isNullOrBlank()) {
+                val results = searchMediaItems(searchQuery, quality)
+                if (results.isNotEmpty()) return@withContext results.first()
+            }
+            val isPodcast = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE ||
+                item.mediaMetadata.artist?.contains("Podcast", ignoreCase = true) == true
+            fetchTrackDetails(item.mediaId, isPodcast)?.toMediaItem(quality, localAvailable = false) ?: item
+        }
+
+    // ---- Internal Network & Parsing Helpers ----
+
+    private fun toAbsoluteUrl(raw: String): String {
+        val t = raw.trim()
+        if (t.startsWith("http://", true) || t.startsWith("https://", true)) return t
+        if (t.matches(Regex("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+(/.*)?$"))) return "https://$t"
+        return t
+    }
+
+    private fun isShortRJLink(raw: String): Boolean {
+        return try {
+            val host = URI(toAbsoluteUrl(raw)).host ?: return false
+            host.equals("rj.app", ignoreCase = true)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun resolveShortLink(raw: String): String? {
+        val url = "$CF_WORKER_URL/?kind=resolve&url=${URLEncoder.encode(toAbsoluteUrl(raw), "UTF-8")}"
+        val json = fetchJsonObject(url) ?: return null
+        return json.optString("url").takeIf { it.isNotBlank() }
+    }
+
+    private fun detectRJLink(raw: String): Pair<String, String>? {
+        val uri = try {
+            URI(toAbsoluteUrl(raw))
+        } catch (_: Exception) {
+            return null
+        }
+        val host = uri.host ?: return null
+        if (!host.contains("radiojavan", ignoreCase = true)) return null
+        val path = uri.path.orEmpty().lowercase()
+        val segs = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+        val last = segs.lastOrNull() ?: return null
+        return when {
+            path.contains("/playlist/mp3/") || path.contains("/playlist/") -> "playlist" to last
+            path.contains("/podcast/show/") || path.contains("/podcasts/show/") || path.contains("/show/") -> "podcast_show" to last
+            path.contains("/podcast/") || path.contains("/podcasts/") -> "podcast" to last
+            path.contains("/song/") || path.contains("/mp3s/mp3/") || path.contains("/mp3/") -> "song" to last
+            path.contains("/artist/") -> "artist" to last
+            else -> null
+        }
+    }
+
+    private fun fetchJsonObject(url: String): JSONObject? {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", "RJDL-Android/1.4")
+            .get()
+            .build()
+        return try {
+            httpClient.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) return null
+                val body = res.body?.string()?.trim() ?: return null
+                if (!body.startsWith("{")) return null
+                JSONObject(body)
+            }
+        } catch (_: Exception) {
             null
         }
     }
 
-    private fun fetchMediaItemsFromEndpoint(url: String, isPodcast: Boolean): List<MediaItem> {
-        val request = Request.Builder()
+    private fun fetchTracksFromEndpoint(url: String, isPodcast: Boolean): List<Track> {
+        val req = Request.Builder()
             .url(url)
-            .header("User-Agent", "RadioJavan/AutoPlayer")
+            .header("User-Agent", "RJDL-Android/1.4")
             .get()
             .build()
-
         return try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return emptyList()
-                val bodyStr = response.body?.string() ?: return emptyList()
-                val items = mutableListOf<MediaItem>()
-
-                val trimmed = bodyStr.trim()
-                if (trimmed.startsWith("[")) {
-                    val jsonArray = JSONArray(trimmed)
-                    for (i in 0 until jsonArray.length()) {
-                        val obj = jsonArray.getJSONObject(i)
-                        parseJsonToMediaItem(obj, isPodcast)?.let { items.add(it) }
-                    }
-                } else if (trimmed.startsWith("{")) {
-                    val jsonObj = JSONObject(trimmed)
-                    val array = when {
-                        jsonObj.has("items") -> jsonObj.getJSONArray("items")
-                        jsonObj.has("mp3s") -> jsonObj.getJSONArray("mp3s")
-                        jsonObj.has("podcasts") -> jsonObj.getJSONArray("podcasts")
-                        jsonObj.has("songs") -> jsonObj.getJSONArray("songs")
-                        else -> null
-                    }
-                    if (array != null) {
-                        for (i in 0 until array.length()) {
-                            val obj = array.getJSONObject(i)
-                            parseJsonToMediaItem(obj, isPodcast)?.let { items.add(it) }
+            httpClient.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) return emptyList()
+                val body = res.body?.string()?.trim() ?: return emptyList()
+                when {
+                    body.startsWith("[") -> {
+                        val arr = JSONArray(body)
+                        (0 until arr.length()).mapNotNull { i ->
+                            arr.optJSONObject(i)?.let { parseTrack(it, isPodcast) }
                         }
                     }
+                    body.startsWith("{") -> extractTracksFromJsonObject(JSONObject(body), isPodcast)
+                    else -> emptyList()
                 }
-                items
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             emptyList()
         }
     }
 
-    fun parseJsonToMediaItem(json: JSONObject, isPodcast: Boolean): MediaItem? {
-        val id = json.optString("permlink").ifEmpty {
-            json.optString("id").ifEmpty {
-                json.optString("title")
-            }
+    private fun extractTracksFromJsonObject(json: JSONObject?, isPodcast: Boolean): List<Track> {
+        if (json == null) return emptyList()
+        val array = json.optJSONArray("items")
+            ?: json.optJSONArray("mp3s")
+            ?: json.optJSONArray("podcasts")
+            ?: json.optJSONArray("songs")
+            ?: return emptyList()
+        return (0 until array.length()).mapNotNull { i ->
+            array.optJSONObject(i)?.let { parseTrack(it, isPodcast) }
         }
-        if (id.isEmpty()) return null
+    }
 
-        val title = json.optString("title").ifEmpty {
-            json.optString("song").ifEmpty {
-                json.optString("name", "Radio Javan")
-            }
+    fun parseTrack(json: JSONObject, isPodcast: Boolean): Track? {
+        var id = json.optString("permlink").ifBlank {
+            json.optString("id").ifBlank { json.optString("title") }
+        }.trim()
+        if (id.contains("/")) {
+            id = id.split('/').filter { it.isNotBlank() }.lastOrNull().orEmpty()
         }
+        if (id.isBlank()) return null
 
-        val artist = json.optString("artist").ifEmpty {
-            json.optString("podcast_artist").ifEmpty {
-                json.optString("artist_name", if (isPodcast) "Radio Javan Podcast" else "Radio Javan")
+        val title = json.optString("title").ifBlank {
+            json.optString("song").ifBlank { json.optString("name", "Radio Javan") }
+        }.trim()
+
+        val artist = json.optString("podcast_artist").ifBlank {
+            json.optString("artist").ifBlank {
+                json.optString("artist_name", if (isPodcast) "پادکست رادیوجوان" else "رادیوجوان")
             }
-        }
+        }.trim()
 
-        val coverUrl = json.optString("photo_player").ifEmpty {
-            json.optString("photo_large").ifEmpty {
-                json.optString("photo").ifEmpty {
-                    json.optString("thumbnail", DEFAULT_COVER)
+        val coverUrl = json.optString("photo_player").ifBlank {
+            json.optString("photo_large").ifBlank {
+                json.optString("photo").ifBlank {
+                    json.optString("thumbnail").ifBlank { json.optString("thumb") }
                 }
             }
-        }
+        }.trim()
 
-        // Extract direct audio URL if available
-        var rawAudioUrl = json.optString("hq_link").ifEmpty {
-            json.optString("link").ifEmpty {
-                json.optString("audio_url").ifEmpty {
-                    json.optString("lq_link", "")
-                }
+        val rawHq = json.optString("hq_link").ifBlank {
+            json.optString("link").takeIf { it.startsWith("http") }.orEmpty().ifBlank {
+                json.optString("audio_url")
             }
+        }.trim()
+
+        val rawLq = json.optString("lq_link").ifBlank {
+            if (rawHq.contains("/320/")) rawHq.replace("/320/", "/128/") else rawHq
+        }.trim()
+
+        val durationSec = json.optDouble("duration", 0.0).toInt().coerceAtLeast(0)
+        val lyric = json.optString("lyric").ifBlank { json.optString("lyrics") }.trim()
+        val type = when {
+            isPodcast || json.optString("type").equals("podcast", true) || json.optString("podcast_artist").isNotBlank() -> "podcast"
+            else -> "song"
         }
 
-        // Direct stream construction for standard Radio Javan audio files if missing
-        if (rawAudioUrl.isEmpty()) {
-            if (isPodcast) {
-                rawAudioUrl = "https://media.rj-deskcloud.com/media/podcast/mp3-128/$id.mp3"
-            } else {
-                rawAudioUrl = "https://media.rj-deskcloud.com/media/mp3/mp3-128/$id.mp3"
-            }
-        }
-
-        val streamUrl = proxyUrl(rawAudioUrl)
-
-        val metadata = MediaMetadata.Builder()
-            .setTitle(title)
-            .setArtist(artist)
-            .setArtworkUri(Uri.parse(proxyUrl(coverUrl)))
-            .setIsPlayable(true)
-            .setIsBrowsable(false)
-            .setMediaType(if (isPodcast) MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE else MediaMetadata.MEDIA_TYPE_MUSIC)
-            .build()
-
-        return MediaItem.Builder()
-            .setMediaId(id)
-            .setUri(Uri.parse(streamUrl))
-            .setMediaMetadata(metadata)
-            .build()
+        return Track(
+            id = id,
+            title = title,
+            artist = artist,
+            coverUrl = coverUrl,
+            durationSec = durationSec,
+            hqUrl = rawHq,
+            lqUrl = rawLq,
+            type = type,
+            lyric = lyric
+        )
     }
 }

@@ -1,6 +1,85 @@
 <resources>
     <string name="app_name">RJ DL</string>
-    <string name="auto_tab_featured_songs">🔥 Featured Songs</string>
-    <string name="auto_tab_new_podcasts">🎙 New Podcasts</string>
-    <string name="auto_app_title">Radio Javan Automotive</string>
+    <string name="auto_tab_featured_songs">داغ‌ترین آهنگ‌ها</string>
+    <string name="auto_tab_new_podcasts">جدیدترین پادکست‌ها</string>
+    <string name="auto_tab_podcast_shows">آرشیو شوهای پادکست</string>
+    <string name="auto_tab_favorites">نشان‌شده‌ها</string>
+    <string name="auto_tab_offline">آفلاین و دانلودها</string>
+    <string name="auto_app_title">RJ DL Automotive</string>
+
+    <!-- Navigation -->
+    <string name="nav_discover">کشف</string>
+    <string name="nav_search">جستجو</string>
+    <string name="nav_library">کتابخانه</string>
+    <string name="nav_settings">تنظیمات</string>
+
+    <!-- Discover -->
+    <string name="discover_eyebrow">استودیو رادیوجوان</string>
+    <string name="discover_title">کشف و داغ‌ترین‌ها</string>
+    <string name="discover_subtitle">برترین آهنگ‌ها، پادکست‌ها و آرشیو شوهای روز</string>
+    <string name="tab_featured_songs">داغ‌ترین آهنگ‌ها</string>
+    <string name="tab_new_podcasts">پادکست‌ها</string>
+    <string name="tab_podcast_shows">شوهای پادکست</string>
+    <string name="action_play_all">پخش همه</string>
+    <string name="action_load_more">بارگذاری موارد بیشتر</string>
+    <string name="action_retry">تلاش مجدد</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">نام آهنگ، هنرمند یا لینک rj.app…</string>
+    <string name="search_paste_link">چسباندن لینک</string>
+    <string name="search_recent">جستجوهای اخیر</string>
+    <string name="search_clear_all">پاک کردن</string>
+    <string name="search_empty_title">جستجو در آرشیو رادیوجوان</string>
+    <string name="search_empty_desc">نام قطعه، خواننده یا پیوند مستقیم آهنگ، پادکست و پلی‌لیست را وارد کنید.</string>
+    <string name="search_no_results">نتیجه‌ای یافت نشد</string>
+    <string name="artist_discography">مشاهدهٔ تمام آثار هنرمند</string>
+    <string name="select_all">انتخاب همه</string>
+    <string name="select_none">لغو انتخاب</string>
+    <string name="download_zip">دانلود گروهی (ZIP)</string>
+
+    <!-- Library -->
+    <string name="library_title">کتابخانهٔ من</string>
+    <string name="library_downloads">دانلودها</string>
+    <string name="library_favorites">نشان‌شده‌ها</string>
+    <string name="library_playlists">پلی‌لیست‌ها</string>
+    <string name="library_recent">پخش اخیر</string>
+    <string name="library_filter_hint">فیلتر در کتابخانه…</string>
+    <string name="create_playlist">پلی‌لیست جدید</string>
+    <string name="playlist_name_hint">نام پلی‌لیست</string>
+    <string name="add_to_playlist">افزودن به پلی‌لیست</string>
+
+    <!-- Player & Controls -->
+    <string name="now_playing">در حال پخش</string>
+    <string name="lyrics">متن ترانه</string>
+    <string name="lyrics_not_found">متن ترانه‌ای برای این اثر ثبت نشده است.</string>
+    <string name="queue_title">صف پخش</string>
+    <string name="sleep_timer">تایمر خواب</string>
+    <string name="sleep_timer_off">خاموش</string>
+    <string name="equalizer">اکولایزر صدا</string>
+    <string name="playback_speed">سرعت پخش</string>
+    <string name="download_track">دانلود فایل</string>
+    <string name="share_track">اشتراک‌گذاری</string>
+    <string name="copy_link">کپی لینک</string>
+    <string name="cd_play_pause">پخش یا مکث</string>
+    <string name="cd_next">قطعه بعدی</string>
+    <string name="cd_previous">قطعه قبلی</string>
+    <string name="cd_favorite">نشان کردن قطعه</string>
+    <string name="cd_shuffle">پخش تصادفی</string>
+    <string name="cd_repeat">حالت تکرار</string>
+    <string name="cd_more_options">گزینه‌های بیشتر</string>
+    <string name="cd_close">بستن</string>
+    <string name="cd_back">بازگشت</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_quality">کیفیت پیش‌فرض پخش و دانلود</string>
+    <string name="settings_theme">پوستهٔ ظاهری</string>
+    <string name="theme_dark">تاریک سینمایی</string>
+    <string name="theme_light">روشن استودیویی</string>
+    <string name="theme_system">هماهنگ با سیستم</string>
+    <string name="settings_cache">مدیریت کش صوتی (۵۰۰ مگابایت)</string>
+    <string name="settings_clear_cache">پاک‌سازی کش صوتی</string>
+    <string name="settings_clear_history">پاک‌سازی تاریخچه جستجو</string>
+    <string name="settings_android_auto">پشتیبانی از Android Auto</string>
+    <string name="settings_about">درباره RJ DL</string>
 </resources>
